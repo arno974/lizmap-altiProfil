@@ -16,8 +16,16 @@ class IgnProvider implements ProviderInterface
     /** IGN caps a "fast" elevationLine response at 150 samples. */
     const MAX_SAMPLING = 150;
 
-    /** Value returned by IGN where there is no data (sea, outside coverage). */
-    const NO_DATA = -99999;
+    /** IGN rejects a line with less than 2 samples (HTTP 400). */
+    const MIN_SAMPLING = 2;
+
+    /**
+     * Below this, the value is not an elevation: IGN returns -99999 where there
+     * is no data (sea, outside coverage), and near the coast it interpolates
+     * between -99999 and the relief (e.g. -95859.39). No emerged land lies
+     * below -1000 m, so everything under this threshold is "no data".
+     */
+    const NO_DATA_THRESHOLD = -1000;
 
     /** @var \AltiProfil\AltiConfig */
     protected $config;
@@ -42,12 +50,12 @@ class IgnProvider implements ProviderInterface
 
         // Normalized to the same shape as the database provider so the front
         // reads data['elevations'][0]['z'] regardless of the backend.
-        return array('elevations' => array(array('z' => $this->elevationOrNull($response->elevations[0]->z))));
+        return array('elevations' => array(array('z' => self::normalizeElevation($response->elevations[0]->z))));
     }
 
     public function getProfile(ProfileParams $profilParams)
     {
-        $sampling = min(self::MAX_SAMPLING, $profilParams->getSampling());
+        $sampling = max(self::MIN_SAMPLING, min(self::MAX_SAMPLING, $profilParams->getSampling()));
 
         $url = $this->buildUrl('/elevationLine.json', array(
             'lon' => $profilParams->getP1Lon().'|'.$profilParams->getP2Lon(),
@@ -61,19 +69,12 @@ class IgnProvider implements ProviderInterface
             throw new ServiceException('IGN returned an unexpected profile response');
         }
 
-        $x = array();
+        $x = self::distanceAxis(count($response->elevations), $profilParams->getDistance());
         $y = array();
         $customdata = array();
-        // Distance step derived from the number of points IGN actually returned:
-          // n points span n-1 intervals, so the last point lands on the distance.
-        $count = count($response->elevations);
-        $step = $count > 1 ? ($profilParams->getDistance() / ($count - 1)) : 0;
-        $i = 0;
         foreach ($response->elevations as $point) {
-            $x[] = $i * $step;
-            $y[] = $this->elevationOrNull($point->z);
+            $y[] = self::normalizeElevation($point->z);
             $customdata[] = array(array('lon' => $point->lon, 'lat' => $point->lat));
-            $i++;
         }
 
         return array(array(
@@ -87,11 +88,50 @@ class IgnProvider implements ProviderInterface
     }
 
     /**
-     * IGN no-data value -> null.
+     * IGN elevation -> float, or null when there is no data (same contract as
+     * the database provider: the chart shows a gap instead of plunging).
+     *
+     * Public and static so it can be unit tested without the IGN service.
+     *
+     * @param mixed $z value read from the IGN response
+     *
+     * @return null|float
      */
-    private function elevationOrNull($z)
+    public static function normalizeElevation($z)
     {
-        return ($z === null || (float) $z <= self::NO_DATA) ? null : $z;
+        if ($z === null || !is_numeric($z) || (float) $z < self::NO_DATA_THRESHOLD) {
+            return null;
+        }
+
+        return (float) $z;
+    }
+
+    /**
+     * Distance of each sample along the line: n samples span n-1 intervals,
+     * so the first one is at 0 and the last one exactly on the distance.
+     *
+     * Public and static so it can be unit tested without the IGN service.
+     *
+     * @param int   $count    number of samples returned by IGN
+     * @param float $distance length of the line, in meters
+     *
+     * @return float[]
+     */
+    public static function distanceAxis($count, $distance)
+    {
+        if ($count < 1) {
+            return array();
+        }
+        if ($count === 1) {
+            return array(0.0);
+        }
+        $step = (float) $distance / ($count - 1);
+        $x = array();
+        for ($i = 0; $i < $count; $i++) {
+            $x[] = $i * $step;
+        }
+
+        return $x;
     }
 
     /**
