@@ -4,6 +4,9 @@ namespace AltiProfil\Elevation;
 
 class ProfileParams
 {
+    /** Earth's circumference at the equator, in meters: no profile is longer. */
+    const MAX_DISTANCE = 40075017;
+
     /** @var float */
     private $p1Lon;
     /** @var float */
@@ -22,8 +25,15 @@ class ProfileParams
      */
     public function __construct($p1Lon, $p1Lat, $p2Lon, $p2Lat, $sampling, $distance)
     {
-        foreach (array($p1Lon, $p1Lat, $p2Lon, $p2Lat) as $coord) {
-            if (!is_numeric($coord)) {
+        // WGS 84 coordinates. is_numeric() alone accepts "1e999" (INF), which
+        // would end up as "inf" in the SQL or in the IGN URL.
+        foreach (array($p1Lon, $p2Lon) as $lon) {
+            if (!self::isNumberInRange($lon, -180, 180)) {
+                throw new InvalidRequestException('Wrong lon/lat values');
+            }
+        }
+        foreach (array($p1Lat, $p2Lat) as $lat) {
+            if (!self::isNumberInRange($lat, -90, 90)) {
                 throw new InvalidRequestException('Wrong lon/lat values');
             }
         }
@@ -32,7 +42,9 @@ class ProfileParams
         if (!is_numeric($sampling) ||  (int) $sampling < 1) {
             throw new InvalidRequestException('Wrong sampling value');
         }
-        if (!is_numeric($distance) || (float) $distance < 0) {
+        // Between 0 and the Earth's circumference: INF would make json_encode
+        // fail and the server answer an empty body.
+        if (!self::isNumberInRange($distance, 0, self::MAX_DISTANCE)) {
             throw new InvalidRequestException('Wrong distance value');
         }
 
@@ -72,5 +84,18 @@ class ProfileParams
     public function getDistance()
     {
         return $this->distance;
+    }
+
+    /**
+     * Numeric, finite and within [min, max].
+     */
+    private static function isNumberInRange($value, $min, $max)
+    {
+        if (!is_numeric($value)) {
+            return false;
+        }
+        $number = (float) $value;
+
+        return is_finite($number) && $number >= $min && $number <= $max;
     }
 }
