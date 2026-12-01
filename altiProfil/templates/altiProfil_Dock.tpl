@@ -16,6 +16,7 @@
     var LOCALES_ALTI_ERROR_REQUEST = "{@altiProfil~altiProfil.alti.error.request@}";
     var ALTI_PROVIDER = "{$altiProvider}";
     var LOCALES_ALTI_UNIT_ABRV = '';
+    var LOCALES_ALTI_UNIT = '';
 
     {if $altiProvider == "database"}
       {if $profilUnit == "DEGREES"}
@@ -43,7 +44,7 @@
     {/if}
 
     <div class="menu-content">
-      <p id="altiProfil-help" class="ap-help"></p>
+      <p id="altiProfil-help" class="ap-help" aria-live="polite"></p>
 
       <div id="altiProfil-ends" class="ap-ends" style="display:none">
         <div class="ap-end" title="{@altiProfil~altiProfil.alti.point1@}">
