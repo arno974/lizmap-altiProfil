@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <module xmlns="http://jelix.org/ns/module/1.0">
     <info id="altiProfil" name="altiProfil" createdate="2020-03-12">
-        <version date="2025-06-18">0.5.10</version>
+        <version date="2026-12-01">0.6.0</version>
         <label lang="en_US">altiProfil</label>
         <description lang="en_US" />
         <license URL="https://spdx.org/licenses/GPL-3.0-or-later.html">GNU GPLv3</license>
-        <copyright>2020-2025 GEOLAB</copyright>
+        <copyright>2020-2026 GEOLAB</copyright>
         <creator name="arnaud Vandecasteele" email="arnaud [dot] vdc [at] geolab [dot] re" />
         <contributor name="3Liz" email="info@3liz.com"/>
         <homepageURL>https://geolab.re</homepageURL>
