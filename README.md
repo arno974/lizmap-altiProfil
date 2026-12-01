@@ -10,14 +10,14 @@ This Lizmap client module draws an **elevation profile** between two points clic
 
 ### Features
 
-* Elevation of each clicked point.
-* Profile chart with a filled terrain area.
-* Highest and lowest points highlighted on the chart.
-* Cumulative elevation gain and loss (D+ / D-).
+* Elevation and coordinates (WGS 84) of the start (1) and end (2) points.
+* Profile chart with hypsometric tints, sized for the Lizmap docks.
+* Highest and lowest points, cumulative ascent and descent.
 * Hovering the chart shows the matching location on the map.
+* Data source displayed under the chart.
 * With the **database** provider only:
-  * slope along the profile, in percent or degrees, shown in the tooltip, with min / max / mean values;
-  * sampling resolution shown in the chart title;
+  * slope along the profile, in percent or degrees, shown in the tooltip, with mean and max values;
+  * sampling resolution shown under the chart;
   * per-project override of the DEM table (see [Override the configuration for a single project](#override-the-configuration-for-a-single-project)).
 * Translations: English, French, German, Portuguese, Romanian.
 
