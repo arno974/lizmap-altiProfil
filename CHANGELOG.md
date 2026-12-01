@@ -8,9 +8,47 @@ with some extra keywords : backend, tests, test, translation, funders, important
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-01
+
+### Added
+
+* Compatibility with Lizmap 3.10, contribution from @nworr
+* Profile chart: cumulative ascent and descent, highest and lowest points, filled area,
+  slope in the tooltip and hovered point shown on the map
+* IGN source: slope statistics (min, max, mean), contribution from @nworr
+* Sub-metric values accepted for the DEM resolution (#62)
+* PHPUnit tests for AltiConfig, ProfileParams, ProviderFactory and the IGN provider
+
+### Changed
+
+* New profile panel, rendered in the mini, right and main docks like the other Lizmap tools
+* The IGN Geoplateforme service URL is built in, the `ignServiceUrl` setting is removed
+* No more jQuery dependency, the module uses plain JavaScript
+* Faster PostGIS elevation query (bilinear interpolation, tile borders handled)
+* Elevation sources moved behind a provider layer (database, IGN)
+
 ### Fixed
 
-* Compatibility with Lizmap 3.10: installation allowed, icon in the dock title, PHP 8.2 deprecation fixed in the admin controller, contribution from @nworr
+* IGN: no-data elevations (including the values interpolated with them near the coast)
+  are returned as empty samples, the x axis ends on the profile distance
+* IGN: the real HTTP status is returned, sampling and distance parameters are validated
+* Error messages: no double JSON encoding, localized strings, JavaScript error handling
+* Rights check in the admin controller, contribution from Laurent Jouanneau
+* PHP 8.2 deprecation in the admin controller
+* Rounding of the resolution returned by the profile query
+* Profile request: infinite or out-of-range coordinates and distances are rejected
+* Late answers of a previous profile no longer overwrite the panel
+* The error handler of the profile requests was never called
+* The loading spinner was never styled
+
+### Security
+
+* Configuration values are validated per key to prevent SQL injection and XSS
+* Project access rights are enforced on the profile requests
+
+### Translation
+
+* Portuguese updates, contribution from @josemvm
 
 ## 0.5.10 - 2025-06-18
 
