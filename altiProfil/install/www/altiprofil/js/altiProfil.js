@@ -14,12 +14,22 @@ lizMap.events.on({
     }
 });
 
-/** Accent colour shared by the A/B pins (panel and map) and the lowest point. */
+/** Accent colour shared by the 1/2 pins (panel and map) and the lowest point. */
 const ALTI_ACCENT = '#43718c';
 /** Colour of the highest point (chart marker and stat bullet). */
 const ALTI_HIGH = '#b5532d';
 /** Hypsometric tints, from the lowest band to the highest one. */
 const ALTI_TINTS = ['#c5d6a8', '#dcdba6', '#e9d3a2', '#dcb58a', '#c79c78', '#ad9585', '#cfc8c1'];
+/** Muted text colour (axis labels), same as --ap-muted in altiProfil.css. */
+const ALTI_MUTED = '#5f6f7a';
+
+/**
+ * Panel session, incremented each time the panel is reset (3rd click, dock
+ * closed). A request remembers the session it was sent in: if the panel has
+ * been reset when the answer arrives, the answer belongs to a profile that no
+ * longer exists and is ignored.
+ */
+let altiPanelSession = 0;
 
 /** Show an element: display='' removes the inline style */
 function showElement(selector) {
@@ -45,11 +55,12 @@ function setText(selector, text) {
 function fetchJson(url, params, onSuccess, onError) {
     const query = new URLSearchParams(params).toString();
     fetch(url + (url.indexOf('?') === -1 ? '?' : '&') + query, {
-        /* 
-        * ajaxCtrl::checkParams() (PHP) appelle jRequest::isAjax(), 
-        * qui teste l'en-tête "X-Requested-With: XMLHttpRequest". 
-        * jQuery l'envoie automatiquement ; fetch() NON. 
-        * Sans lui, getAlti/getProfil répondent "Wrong lon/lat values" (branche
+        /*
+        * Le contrôleur ajax (PHP) appelle jRequest::isAjax(), qui teste
+        * l'en-tête "X-Requested-With: XMLHttpRequest".
+        * jQuery l'envoie automatiquement ; fetch() NON.
+        * Sans lui, getAlti répond "No Ajax or Wrong lon/lat values" et
+        * getProfil "No ajax request".
         * ========= NE PAS RETIRER =========
         */
         headers: { 'X-Requested-With': 'XMLHttpRequest' }
@@ -74,7 +85,9 @@ function altiLocale() {
 
 /** "2 426 m" in French, "2,426 m" in English. */
 function formatMeters(value) {
-    return new Intl.NumberFormat(altiLocale(), { maximumFractionDigits: 0 }).format(value) + ' m';
+    // Rounded first: -0.4 would otherwise be displayed "-0 m" ("|| 0" turns -0 into 0)
+    const rounded = Math.round(value) || 0;
+    return new Intl.NumberFormat(altiLocale(), { maximumFractionDigits: 0 }).format(rounded) + ' m';
 }
 
 /** Distance in meters below 2 km, in kilometers (1 decimal) above. */
@@ -102,15 +115,16 @@ function plotlySeparators() {
 
 /**
  * Panel state:
- *   0 - nothing placed: help "place A", no summary, no chart
- *   1 - A placed: help "place B", A elevation shown
- *   2 - A and B placed: help "click again", distance + chart
+ *   0 - nothing placed: help "place 1", no summary, no chart
+ *   1 - point 1 placed: help "place 2", point 1 elevation shown
+ *   2 - points 1 and 2 placed: help "click again", distance + chart
  */
 function setPanelStep(step) {
     const help = [LOCALES_ALTI_HELP_START, LOCALES_ALTI_HELP_END, LOCALES_ALTI_HELP_AGAIN];
     setText('#altiProfil-help', help[step]);
     setText('#altiProfil-error', '');
     if (step === 0) {
+        altiPanelSession++;
         hideElement('#altiProfil-ends');
         hideElement('#altiProfil-chart');
         setText('#alt-p1', '');
@@ -169,7 +183,9 @@ function getAlti(feature, numFeat){
 
     setText('#altiProfil-coord-p' + numFeat, formatLatLon(pProj.getCoordinates()));
 
+    const session = altiPanelSession;
     const showAlti = function (text) {
+        if (session !== altiPanelSession) { return; } // answer for a previous profile
         setText('#alt-p' + numFeat, text);
     };
 
@@ -214,7 +230,9 @@ function escapeHtml(s){
  * top band always reaches the profile line.
  */
 function hypsometricBounds(vMin, vMax) {
-    const span = Math.max(vMax - vMin, 1);
+    // Same 10 m floor as the y axis: on a nearly flat profile, bands of a few
+    // decimeters would only colour noise.
+    const span = Math.max(vMax - vMin, 10);
     const raw = span / 5;
     const mag = Math.pow(10, Math.floor(Math.log10(raw)));
     const step = [1, 2, 2.5, 5, 10].map(m => m * mag)
@@ -252,8 +270,10 @@ function getProfil(p1, p2, distance){
     const p2clone = projTransform(p2, lizMap.map.projection.projCode, 'EPSG:4326');
 
     const roundedDistance = Math.round(distance);
-    const sampling = Math.max(1, Math.round(roundedDistance <= 100 ? roundedDistance - 2 : (roundedDistance <= 500 ? roundedDistance / 5 : roundedDistance / 25)));
+    // IGN refuses a line with less than 2 samples (HTTP 400)
+    const sampling = Math.max(2, Math.round(roundedDistance <= 100 ? roundedDistance - 2 : (roundedDistance <= 500 ? roundedDistance / 5 : roundedDistance / 25)));
 
+    const session = altiPanelSession;
     const qParams = {
         'p1Lon': p1clone.getCoordinates()[0],
         'p1Lat': p1clone.getCoordinates()[1],
@@ -270,6 +290,7 @@ function getProfil(p1, p2, distance){
         URLAJAXALTIPROFIL,
         qParams,
         function(data){ //ON SUCCESS
+            if (session !== altiPanelSession) { return; } // answer for a previous profile
             hideElement('#altiProfil-chart .spinner');
             if (!data || data['error msg'] || !Array.isArray(data) || !data[0]) {
                 setAltiError(LOCALES_ALTI_ERROR_REQUEST);
@@ -305,14 +326,16 @@ function getProfil(p1, p2, distance){
                 if (v < vMin) { vMin = v; iMin = k; }
             }
 
+            // Distance of the x axis, so the summary and the axis always match.
+            // Shown before the "no data" check: the length is known anyway.
+            const total = _x[_x.length - 1];
+            setText('#altiProfil-distance', formatDistance(total));
+
             if (iMax === -1) {
               setAltiError(LOCALES_ALTI_ERROR_PROFIL);
               return;
             }
 
-            // Summary (distance of the x axis, so both always match) and figures
-            const total = _x[_x.length - 1];
-            setText('#altiProfil-distance', formatDistance(total));
             renderStats(vMax, vMin, dPlus, dMinus);
             showElement('#altiProfil-result');
 
@@ -371,23 +394,23 @@ function getProfil(p1, p2, distance){
             });
 
             // Highest and lowest points; cliponaxis: false keeps a marker sitting
-            // on the chart edge (e.g. the lowest point on A) fully visible.
+            // on the chart edge (e.g. the lowest point on point 1) fully visible.
             traces.push({
                 x: [xs[iMax]], y: [vMax], mode: 'markers', cliponaxis: false, hoverinfo: 'skip',
-                marker: { size: 11, color: ALTI_HIGH, line: { color: '#fff', width: 1.5 } }
+                marker: { size: 11, color: ALTI_HIGH, line: { color: '#fff', width: 2.5 } }
             });
             traces.push({
                 x: [xs[iMin]], y: [vMin], mode: 'markers', cliponaxis: false, hoverinfo: 'skip',
-                marker: { size: 11, color: ALTI_ACCENT, line: { color: '#fff', width: 1.5 } }
+                marker: { size: 11, color: ALTI_ACCENT, line: { color: '#fff', width: 2.5 } }
             });
 
             const layout = {
                 height: 210,
-                // l and r are mirrored in altiProfil.css (.ap-ends) so the A/B
+                // l and r are mirrored in altiProfil.css (.ap-ends) so the 1/2
                 // pins sit above the start and the end of the profile.
                 margin: { l: 46, r: 10, t: 8, b: 26 },
                 showlegend: false,
-                font: { size: 10, color: '#6b7c88' },
+                font: { size: 10, color: ALTI_MUTED },
                 separators: plotlySeparators(),
                 paper_bgcolor: '#fff',
                 plot_bgcolor: '#fff',
@@ -472,6 +495,7 @@ function getProfil(p1, p2, distance){
             });
         },
         function(){ //ON ERROR
+            if (session !== altiPanelSession) { return; } // answer for a previous profile
             // Network error (403 / 5xx)
             hideElement('#altiProfil-chart .spinner');
             setAltiError(LOCALES_ALTI_ERROR_REQUEST);
@@ -493,7 +517,7 @@ function initAltiProfil() {
     //minimum distance between two points to compute a profile (in meters)
     const MIN_PROFILE_LENGTH = 1;
 
-    // Map styles: A/B pins matching the panel, line with a white halo,
+    // Map styles: 1/2 pins matching the panel, line with a white halo,
     // small ring for the sample hovered on the chart.
     const ol = lizMap.ol;
     const pinStyle = function (label) {
@@ -595,7 +619,7 @@ function initAltiProfil() {
         }
     });
 
-    // Only the A and B pins (the hovered sample is also a Point)
+    // Only the 1 and 2 pins (the hovered sample is also a Point)
     function getPoints() {
         return altiProfilSource.getFeatures()
             .filter(f => String(f.get('name')).startsWith('AltiPoint'));

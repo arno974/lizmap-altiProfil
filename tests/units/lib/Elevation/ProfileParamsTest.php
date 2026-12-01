@@ -1,4 +1,4 @@
-d <?php
+<?php
 
   use PHPUnit\Framework\TestCase;
   use AltiProfil\Elevation\ProfileParams;
@@ -9,12 +9,12 @@ d <?php
       /**
        * Cas nominal : des chaînes valides (comme les params HTTP du contrôleur)
        * doivent être castées et exposées par les getters.
-       */ 
+       */
       public function testValidInputIsCastAndExposed(): void
-      {   
+      {
           // Arrange + Act
           $params = new ProfileParams('55.373', '-21.058', '55.457', '-21.047', '356', '8902');
-          
+
           // Assert - assertSame vérifie la valeur ET le type
           $this->assertSame(55.373,  $params->getP1Lon());    // string -> float
           $this->assertSame(-21.058, $params->getP1Lat());
@@ -37,31 +37,36 @@ d <?php
         $this->assertSame(356,  $params->getSampling());
     }
 
-      
-      /**                                                                                                                                                                                     
-       * Chaque jeu de paramètres INVALIDE doit lever InvalidRequestException.                                                                                                                                                                                                                                              
-       */                                                                                                                                                                                     
-      public static function invalidInputProvider(): array                                                                                                                                    
-      {                                                                                                                                                                                       
-          return [                                                                                                                                                                          
-              //                                p1Lon    p1Lat    p2Lon   p2Lat  sampling distance                                                                                                    
+
+      /**
+       * Chaque jeu de paramètres INVALIDE doit lever InvalidRequestException.
+       */
+      public static function invalidInputProvider(): array
+      {
+          return [
+              //                                p1Lon    p1Lat    p2Lon   p2Lat  sampling distance
               'Point 1 lon non numérique'   => ['abcd', '-21.0', '55.4', '-21.0', '356', '8902'],
-              'Point 1 lat non numérique'   => ['55.3', 'abcde', '55.4', '-21.0', '356', '8902'],   
+              'Point 1 lat non numérique'   => ['55.3', 'abcde', '55.4', '-21.0', '356', '8902'],
               'Point 2 lon non numérique'   => ['55.3', '-21.0', 'abcd', '-21.0', '356', '8902'],
-              'Point 2 lat non numérique'   => ['55.3', '-21.0', '55.4', 'abcde', '356', '8902'],                                                                                                                                                                                                  
-              'sampling inférieur à 1'      => ['55.3', '-21.0', '55.4', '-21.0', '0.5', '8902'],                                                                                                  
-              'sampling négatif'            => ['55.3', '-21.0', '55.4', '-21.0',  '-5', '8902'],                                                                                                  
-              'distance négative'           => ['55.3', '-21.0', '55.4', '-21.0', '356', '-1'],                                                                                                    
-          ];                                                                                                                                                                                  
-      }                                                                                                                                                                                       
-                                                                                                                                                                                              
-      /**                                                                                                                                                                                     
-       * @dataProvider invalidInputProvider                                                                                                                                                   
-       */                                                                                                                                                                                     
-      public function testInvalidInputThrows($p1Lon, $p1Lat, $p2Lon, $p2Lat, $sampling, $distance): void                                                                                      
-      {                                                                                                                                                                                       
-          // Assert expectException : on DÉCLARE qu'une exception est attendue...                                                                                                                             
-          $this->expectException(InvalidRequestException::class);                                                                                                                                                                                                                                                               
-          new ProfileParams($p1Lon, $p1Lat, $p2Lon, $p2Lat, $sampling, $distance);                                                                                                            
-      }                                                                                                                                                                                       
+              'Point 2 lat non numérique'   => ['55.3', '-21.0', '55.4', 'abcde', '356', '8902'],
+              'sampling inférieur à 1'      => ['55.3', '-21.0', '55.4', '-21.0', '0.5', '8902'],
+              'sampling négatif'            => ['55.3', '-21.0', '55.4', '-21.0',  '-5', '8902'],
+              'distance négative'           => ['55.3', '-21.0', '55.4', '-21.0', '356', '-1'],
+              'distance infinie'            => ['55.3', '-21.0', '55.4', '-21.0', '356', '1e999'],
+              'distance > tour de la Terre' => ['55.3', '-21.0', '55.4', '-21.0', '356', '50000000'],
+              'lon infinie'                 => ['1e999', '-21.0', '55.4', '-21.0', '356', '8902'],
+              'lon hors [-180, 180]'        => ['181', '-21.0', '55.4', '-21.0', '356', '8902'],
+              'lat hors [-90, 90]'          => ['55.3', '-21.0', '55.4', '-91', '356', '8902'],
+          ];
+      }
+
+      /**
+       * @dataProvider invalidInputProvider
+       */
+      public function testInvalidInputThrows($p1Lon, $p1Lat, $p2Lon, $p2Lat, $sampling, $distance): void
+      {
+          // Assert expectException : on DÉCLARE qu'une exception est attendue...
+          $this->expectException(InvalidRequestException::class);
+          new ProfileParams($p1Lon, $p1Lat, $p2Lon, $p2Lat, $sampling, $distance);
+      }
   }
