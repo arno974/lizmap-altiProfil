@@ -24,7 +24,7 @@ This Lizmap client module draws an **elevation profile** between two points clic
 
 ## Installation
 
-Use minimum version 0.5.0 with Lizmap 3.8
+Use minimum version 0.5.0 with Lizmap 3.8, 3.9 or 3.10.
 
 [Version 0.4.2](https://github.com/arno974/lizmap-altiProfil/releases/tag/0.4.2) is compatible with Lizmap Web Client 3.4 and < 3.8.
 
@@ -199,5 +199,5 @@ The tests cover `AltiConfig`, `ProfileParams` and `ProviderFactory`.
 
 ### Test stack
 
-The `tests/` directory contains a Docker Compose stack (Lizmap 3.9, QGIS Server, PostGIS) with a
+The `tests/` directory contains a Docker Compose stack (Lizmap 3.10, QGIS Server, PostGIS) with a
 sample project and an extract of the RGE ALTI 5m DEM. See [tests/README.md](tests/README.md).
