@@ -10,6 +10,8 @@ with some extra keywords : backend, tests, test, translation, funders, important
 
 ### Fixed
 
+* Compatibility with Lizmap 3.10: installation allowed, icon in the dock title, PHP 8.2 deprecation fixed in the admin controller, contribution from @nworr
+
 ## 0.5.10 - 2025-06-18
 
 ### Added
